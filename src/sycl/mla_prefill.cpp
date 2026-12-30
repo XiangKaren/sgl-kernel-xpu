@@ -65,6 +65,12 @@
 
 #include "SGLKernelPerf.h"
 
+// Windows: rpcndr.h (pulled in through the SYCL/torch headers) has
+// `#define small char`, which breaks the BUCKET token pasting below.
+#if defined(_WIN32) && defined(small)
+#undef small
+#endif
+
 namespace {
 
 // Host-side 2D (Q, K) tile-bucket dispatch. Selects the small-tile kernel

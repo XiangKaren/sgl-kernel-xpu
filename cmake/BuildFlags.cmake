@@ -25,8 +25,12 @@ function(CHECK_SYCL_FLAG FLAG VARIABLE_NAME)
   file(REMOVE_RECURSE ${TEMP_DIR})
 endfunction()
 
-# Support GCC on Linux.
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+# Support GCC on Linux, and MSVC on Windows.
+# Windows: the SYCL kernel sources are compiled by icpx (GNU-mode driver, its own
+# clang host pass; see cmake/Modules/FindSYCLToolkit.cmake), so the kernel options
+# below stay GNU-style. SYCL_HOST_FLAGS only reach cl.exe, which compiles the
+# host-only sources (torch_extension_sycl.cc and friends) of common_ops.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR (WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "MSVC"))
   message(STATUS "sgl-kernel-xpu build type: ${CMAKE_BUILD_TYPE}")
   set(SYCL_HOST_FLAGS)
   set(SYCL_KERNEL_OPTIONS)
@@ -36,6 +40,20 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   set(SYCL_OFFLINE_COMPILER_CG_OPTIONS)
   set(SYCL_OFFLINE_COMPILER_FLAGS)
 
+  if(WIN32)
+    # -- Host flags for cl.exe (host-only sources; see the comment above)
+    list(APPEND SYCL_HOST_FLAGS /std:c++20 /MD /EHsc /utf-8)
+    # /FS: parallel cl.exe processes share the target's PDB.
+    list(APPEND SYCL_HOST_FLAGS /FS)
+    if(USE_PER_OPERATOR_HEADERS)
+      list(APPEND SYCL_HOST_FLAGS -DAT_PER_OPERATOR_HEADERS)
+    endif()
+    if("${__INTEL_LLVM_COMPILER}" MATCHES "^[0-9]+$")
+      list(APPEND SYCL_HOST_FLAGS -DSGL_INTEL_LLVM_COMPILER_VERSION=${__INTEL_LLVM_COMPILER})
+    endif()
+    set(SGL_SDL_WARNING_FLAGS)
+    set(SGL_SDL_HARDENING_FLAGS)
+  else()
   # # -- Host flags (SYCL_CXX_FLAGS)
   list(APPEND SYCL_HOST_FLAGS -fPIC)
   list(APPEND SYCL_HOST_FLAGS -std=c++20)
@@ -106,6 +124,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   if("${__INTEL_LLVM_COMPILER}" MATCHES "^[0-9]+$")
     list(APPEND SYCL_HOST_FLAGS -DSGL_INTEL_LLVM_COMPILER_VERSION=${__INTEL_LLVM_COMPILER})
   endif()
+  endif() # WIN32 host flags
   # -- Kernel flags (SYCL_KERNEL_OPTIONS)
   # The fast-math will be enabled by default in SYCL compiler.
   # Refer to [https://clang.llvm.org/docs/UsersManual.html#cmdoption-fno-fast-math]
@@ -178,10 +197,14 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   # -- Link hardening, applied per target in src/BuildOnLinux.cmake.
   # -z,now is required on top of -z,relro for *full* RELRO; -z,relro alone leaves
   # the lazily-bound GOT writable. No -pie: every target here is a shared library.
+  if(WIN32)
+    set(SGL_SDL_LINK_FLAGS)
+  else()
   set(SGL_SDL_LINK_FLAGS
     -Wl,-z,noexecstack
     -Wl,-z,relro
     -Wl,-z,now)
+  endif()
 
   # -- SYCL device object linkage flags
   include(ProcessorCount)
@@ -223,6 +246,10 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   # Map DPCPP_SYCL_TARGET to AOT_TARGETS and compile definitions
   if(DPCPP_SYCL_TARGET MATCHES "bmg")
     list(APPEND AOT_TARGETS "bmg")
+    if(WIN32)
+      # ocloc's "bmg" is BMG-G21 (Arc B580) only; also build for BMG-G31 (Arc Pro B70).
+      list(APPEND AOT_TARGETS "bmg-g31")
+    endif()
     set(SYCL_TARGETS_OPTION -fsycl-targets=spir64_gen)
   elseif(DPCPP_SYCL_TARGET MATCHES "cri")
     list(APPEND AOT_TARGETS "cri")

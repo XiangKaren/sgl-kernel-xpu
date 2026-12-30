@@ -266,7 +266,11 @@ set(ATen_XPU_SYCL_COMMON ${ATen_XPU_SYCL_COMMON} PARENT_SCOPE)
 set(ATen_XPU_SYCL_XE20 ${ATen_XPU_SYCL_XE20} PARENT_SCOPE)
 set(ATen_XPU_SYCL_XE35 ${ATen_XPU_SYCL_XE35} PARENT_SCOPE)
 
-include(BuildOnLinux.cmake)
+if(WIN32)
+  include(BuildOnWindows.cmake)
+else()
+  include(BuildOnLinux.cmake)
+endif()
 
 # The Qwen4 mono decode ops (sgl_kernel::qwen4_full_*, qwen4_linear_*, qwen4_full_rows_*,
 # qwen4_linear_rows_*) are registered by the host-op libraries; monokernel/qwen4/ops.py loads them

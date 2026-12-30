@@ -99,6 +99,14 @@ endforeach()
 # string(APPEND SYCL_host_compiler_flags "\"")
 set(SYCL_host_compiler "-fsycl-host-compiler=${SYCL_host_compiler}")
 
+# Windows uses icpx (GNU-mode driver) for SYCL sources: it does the host pass with
+# its own clang, so do not hand it cl.exe and the MSVC-style host flags.
+if(WIN32 AND SYCL_executable MATCHES "icpx")
+  set(_SYCL_host_args)
+else()
+  set(_SYCL_host_args ${SYCL_host_compiler} ${SYCL_host_compiler_flags})
+endif()
+
 # SYCL_execute_process - Executes a command with optional command echo and status message.
 #
 #   status  - Status message to print if verbose is true
@@ -144,7 +152,7 @@ SYCL_execute_process(
   )
 
 # Generate the code
-if(WIN32)
+if(WIN32 AND NOT SYCL_executable MATCHES "icpx")
   set(SYCL_dependency_file_args /clang:-MD /clang:-MF /clang:${SYCL_generated_dependency_file})
 else()
   set(SYCL_dependency_file_args -MD -MF "${SYCL_generated_dependency_file}")
@@ -169,8 +177,7 @@ SYCL_execute_process(
   "${source_file}"
   -o "${generated_file}"
   ${SYCL_include_args}
-  ${SYCL_host_compiler}
-  ${SYCL_host_compiler_flags}
+  ${_SYCL_host_args}
   ${SYCL_compile_flags}
   )
 

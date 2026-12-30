@@ -407,13 +407,26 @@ macro(SYCL_LINK_DEVICE_OBJECTS output_file sycl_target sycl_offline_compiler_fla
       set(verbose_output OFF)
     endif()
 
+    # Windows: a bundle of a few hundred objects overflows the cmd.exe command
+    # line ("The system cannot execute the specified program"), so pass the
+    # objects in a response file (forward slashes: icpx reads it GNU-style).
+    set(_sycl_link_objects ${object_files})
+    if(WIN32)
+      set(_sycl_link_rsp "${output_file}.objects.rsp")
+      string(REPLACE ";" "\n" _sycl_link_rsp_txt "${object_files}")
+      file(WRITE "${_sycl_link_rsp}.tmp" "${_sycl_link_rsp_txt}\n")
+      file(COPY_FILE "${_sycl_link_rsp}.tmp" "${_sycl_link_rsp}" ONLY_IF_DIFFERENT)
+      file(REMOVE "${_sycl_link_rsp}.tmp")
+      set(_sycl_link_objects "@${_sycl_link_rsp}")
+    endif()
+
     # Build the generated file and dependency file ##########################
     add_custom_command(
       OUTPUT ${output_file}
       DEPENDS ${object_files}
       COMMAND ${SYCL_EXECUTABLE}
       ${SYCL_device_link_flags}
-      -fsycl-link ${object_files}
+      -fsycl-link ${_sycl_link_objects}
       -Xs ${sycl_offline_compiler_flags}
       -o ${output_file}
       COMMENT "Building SYCL device link file ${output_file_relative_path}"

@@ -32,6 +32,23 @@ if(NOT SYCL_FOUND)
   return()
 endif()
 
+# Windows: compile the SYCL sources with icpx (GNU-mode driver) instead of icx
+# (cl-mode). icpx does its own clang host pass, so cl.exe never sees the
+# CUTLASS/SYCL headers of a kernel TU; run_sycl.cmake drops
+# -fsycl-host-compiler= for icpx. torch's FindSYCLToolkit picks icx.
+if(WIN32)
+  get_filename_component(_sgl_sycl_bindir "${SYCL_COMPILER}" DIRECTORY)
+  find_program(_sgl_icpx_exe NAMES icpx icpx.exe PATHS "${_sgl_sycl_bindir}" NO_DEFAULT_PATH)
+  if(_sgl_icpx_exe)
+    set(SYCL_COMPILER "${_sgl_icpx_exe}" CACHE FILEPATH "SYCL compiler" FORCE)
+    message(STATUS "sgl-kernel-xpu: SYCL_COMPILER overridden to icpx: ${_sgl_icpx_exe}")
+  else()
+    message(WARNING "sgl-kernel-xpu: icpx not found next to ${SYCL_COMPILER}; staying with icx")
+  endif()
+  unset(_sgl_sycl_bindir)
+  unset(_sgl_icpx_exe CACHE)
+endif()
+
 if(SYCLTOOLKIT_FOUND)
   return()
 endif()
@@ -41,7 +58,7 @@ set(SYCLTOOLKIT_FOUND TRUE)
 include(${CMAKE_ROOT}/Modules/FindPackageHandleStandardArgs.cmake)
 
 if(WIN32)
-  set(SYCL_EXECUTABLE_NAME icx)
+  set(SYCL_EXECUTABLE_NAME icpx)
 else()
   set(SYCL_EXECUTABLE_NAME icpx)
 endif()

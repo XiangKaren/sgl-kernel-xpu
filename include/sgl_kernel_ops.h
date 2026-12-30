@@ -23,7 +23,11 @@ limitations under the License.
 
 #include <optional>
 #include <string_view>
+// The host-only sources (torch_extension_sycl.cc) are compiled by cl.exe on
+// Windows, without -fsycl; the declarations here only use ATen/torch types.
+#if !defined(_MSC_VER) || defined(__INTEL_LLVM_COMPILER)
 #include <sycl/sycl.hpp>
+#endif
 #include <tuple>
 #include <vector>
 

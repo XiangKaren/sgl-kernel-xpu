@@ -17,6 +17,8 @@ source /PATH/TO/ONEAPI/setvars.sh
 pip install -v .
 ```
 
+On Windows, see [Building on Windows](doc/windows.md).
+
 ### Optional Build Toggles
 
 You can selectively disable feature groups during build with these environment
