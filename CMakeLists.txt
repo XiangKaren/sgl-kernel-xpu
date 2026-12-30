@@ -125,10 +125,9 @@ elseif(DPCPP_SYCL_TARGET MATCHES "cri")
 endif()
 message(STATUS "Installing architecture binaries into: ${SGL_ARCH_PKG_DIR}")
 
-# cutlass — the pinned sycl-tla commit is no longer on any branch, so a git clone
-# cannot check it out; fetch its source archive by SHA instead.
-set(CUTLASS_SYCL_COMMIT "7b56b936b87f799f80dde60c2fd8d11c1128cebb")
-set(CUTLASS_SYCL_SHA256 "820b1953977156f12c48d5555a951f3dde2adaaf499612a1f9fe61b91e73fd22")
+# cutlass — sycl-tla v0.9.5, fetched as a source archive by SHA.
+set(CUTLASS_SYCL_COMMIT "61c9c1095a9d77211d77ecdba90c8e18aa4ac410")
+set(CUTLASS_SYCL_SHA256 "3223706b56dea976440a5246be8b45ed1702bd5f28fcea27ce2488f6c9e44e89")
 if(NOT DPCPP_SYCL_TARGET MATCHES "bmg|cri")
   message(FATAL_ERROR
       "Unsupported DPCPP_SYCL_TARGET: ${DPCPP_SYCL_TARGET}. "
